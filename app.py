@@ -8,7 +8,7 @@ import os
 import json
 import logging
 from datetime import datetime
-from flask import Flask, request, jsonify, render_template, flash, redirect, url_for
+from flask import Flask, request, jsonify, render_template, flash, redirect, url_for, send_file, Response
 from flask_cors import CORS
 import sqlite3
 from typing import Dict, List
@@ -89,6 +89,13 @@ def init_database():
     
     conn.commit()
     conn.close()
+
+
+# Ensure the database exists in all run modes (dev, prod, WSGI)
+try:
+    init_database()
+except Exception as e:
+    logger.error(f"Database initialization failed: {e}")
 
 
 def save_analysis_result(result: SentimentResult, source_url: str = None, platform: str = None):
@@ -174,17 +181,21 @@ def scrape_submit():
         return redirect(url_for('scrape_reviews'))
     try:
         reviews = scraper.scrape_reviews(url, max_reviews=max_reviews)
+        # Save scraped reviews for history/analytics
+        save_scraped_reviews(reviews)
     except Exception as e:
         logger.error(f"Scraping failed: {e}")
         flash('Scraping failed. Please try again later.', 'error')
         return redirect(url_for('scrape_reviews'))
 
     results = []
+    sentiment_results: List[SentimentResult] = []
     if analyze_flag:
         for rev in reviews:
             res = analyzer.analyze(rev.text)
+            sentiment_results.append(res)
             results.append({'review': rev, 'sentiment': res})
-    stats = analyzer.get_statistics([r['sentiment'] for r in results]) if results else {}
+    stats = analyzer.get_statistics(sentiment_results) if sentiment_results else {}
     return render_template('scrape_results.html', url=url, results=results, stats=stats)
 
 
@@ -230,6 +241,60 @@ def analysis_history():
         return redirect(url_for('index'))
 
 
+@app.route('/history/clear', methods=['POST'])
+def clear_history():
+    """Clear analysis history."""
+    try:
+        conn = sqlite3.connect(DATABASE)
+        cursor = conn.cursor()
+        cursor.execute('DELETE FROM analysis_history')
+        conn.commit()
+        conn.close()
+        flash('Analysis history cleared.', 'success')
+    except Exception as e:
+        logger.error(f"Error clearing history: {e}")
+        flash('Failed to clear history.', 'error')
+    return redirect(url_for('analysis_history'))
+
+
+@app.route('/history/export.csv')
+def export_history_csv():
+    """Export analysis history as CSV."""
+    try:
+        conn = sqlite3.connect(DATABASE)
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT timestamp, method, sentiment, confidence, text 
+            FROM analysis_history 
+            ORDER BY timestamp DESC
+        ''')
+        rows = cursor.fetchall()
+        conn.close()
+        
+        def _to_csv_line(values: List[str]) -> str:
+            import csv
+            from io import StringIO
+            sio = StringIO()
+            writer = csv.writer(sio)
+            writer.writerow(values)
+            return sio.getvalue()
+        
+        # Stream CSV response
+        def generate():
+            yield _to_csv_line(['timestamp', 'method', 'sentiment', 'confidence', 'text'])
+            for r in rows:
+                yield _to_csv_line([r[0], r[1], r[2], f"{r[3]:.4f}", r[4]])
+        
+        headers = {
+            'Content-Disposition': 'attachment; filename="analysis_history.csv"'
+        }
+        return Response(generate(), mimetype='text/csv', headers=headers)
+    except Exception as e:
+        logger.error(f"Error exporting history: {e}")
+        flash('Failed to export history.', 'error')
+        return redirect(url_for('analysis_history'))
+
+
 @app.route('/dashboard')
 def dashboard():
     """Analytics dashboard."""
@@ -245,23 +310,30 @@ def dashboard():
         ''')
         sentiment_dist = dict(cursor.fetchall())
         
-        # Get analysis by method
+        # Average confidence
         cursor.execute('''
-            SELECT method, COUNT(*) as count 
-            FROM analysis_history 
-            GROUP BY method
+            SELECT AVG(confidence) FROM analysis_history
         ''')
-        method_dist = dict(cursor.fetchall())
+        avg_conf_row = cursor.fetchone()
+        avg_confidence = float(avg_conf_row[0]) if avg_conf_row and avg_conf_row[0] is not None else 0.0
         
-        # Get recent activity
+        # Recent activity (last 30 days)
         cursor.execute('''
             SELECT DATE(timestamp) as date, COUNT(*) as count 
             FROM analysis_history 
             WHERE timestamp >= datetime('now', '-30 days')
             GROUP BY DATE(timestamp)
-            ORDER BY date DESC
+            ORDER BY date ASC
         ''')
         activity = cursor.fetchall()
+        
+        # This week count (last 7 days)
+        cursor.execute('''
+            SELECT COUNT(*) FROM analysis_history 
+            WHERE timestamp >= datetime('now', '-7 days')
+        ''')
+        week_count_row = cursor.fetchone()
+        this_week_count = int(week_count_row[0]) if week_count_row and week_count_row[0] is not None else 0
         
         conn.close()
         
@@ -272,9 +344,10 @@ def dashboard():
             'positive_count': sentiment_dist.get('positive', 0),
             'negative_count': sentiment_dist.get('negative', 0),
             'neutral_count': sentiment_dist.get('neutral', 0),
-            'avg_confidence': 0.65,  # Placeholder
+            'avg_confidence': avg_confidence,
             'most_common': max(sentiment_dist, key=sentiment_dist.get) if sentiment_dist else 'neutral',
-            'this_week_count': total_analyses  # Placeholder
+            'this_week_count': this_week_count,
+            'activity': activity
         }
         
         return render_template('dashboard.html', stats=stats)
@@ -386,16 +459,19 @@ def api_scrape():
         
         # Scrape reviews
         reviews = scraper.scrape_reviews(url, max_reviews=max_reviews)
+        save_scraped_reviews(reviews)
         
         if not reviews:
             return jsonify({'error': 'No reviews found'}), 404
         
         # Analyze sentiment
         results = []
+        sentiment_results: List[SentimentResult] = []
         for review in reviews:
             try:
                 result = analyzer.analyze(review.text)
                 save_analysis_result(result, source_url=url, platform=review.platform)
+                sentiment_results.append(result)
                 
                 results.append({
                     'review': {
@@ -417,7 +493,6 @@ def api_scrape():
                 continue
         
         # Calculate statistics
-        sentiment_results = [analyzer.analyze(r.text) for r in reviews]
         stats = analyzer.get_statistics(sentiment_results)
         
         return jsonify({
@@ -447,6 +522,37 @@ def api_platforms():
         
     except Exception as e:
         logger.error(f"API platforms error: {e}")
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api/history')
+def api_history():
+    """API endpoint to get analysis history as JSON."""
+    try:
+        conn = sqlite3.connect(DATABASE)
+        cursor = conn.cursor()
+        cursor.execute('''
+            SELECT timestamp, method, sentiment, confidence, text, source_url, platform
+            FROM analysis_history
+            ORDER BY timestamp DESC
+            LIMIT 500
+        ''')
+        rows = cursor.fetchall()
+        conn.close()
+        history = []
+        for r in rows:
+            history.append({
+                'timestamp': r[0],
+                'method': r[1],
+                'sentiment': r[2],
+                'confidence': r[3],
+                'text': r[4],
+                'source_url': r[5],
+                'platform': r[6]
+            })
+        return jsonify({'history': history})
+    except Exception as e:
+        logger.error(f"API history error: {e}")
         return jsonify({'error': str(e)}), 500
 
 

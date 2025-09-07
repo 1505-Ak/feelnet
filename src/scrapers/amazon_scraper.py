@@ -6,9 +6,11 @@ import re
 from typing import List, Dict
 from bs4 import BeautifulSoup
 import logging
+import os
 from selenium import webdriver
 from selenium.webdriver.chrome.options import Options
 from webdriver_manager.chrome import ChromeDriverManager
+from urllib.parse import urlparse
 
 from .base_scraper import BaseScraper, ReviewData
 
@@ -24,7 +26,8 @@ class _SeleniumHelper:
     def get_html(cls, url: str, timeout: int = 30) -> str:
         if cls._driver is None:
             opts = Options()
-            opts.add_argument("--headless")
+            # Use new headless where supported
+            opts.add_argument("--headless=new")
             opts.add_argument("--disable-gpu")
             opts.add_argument("--no-sandbox")
             opts.add_argument("--disable-dev-shm-usage")
@@ -87,16 +90,26 @@ class AmazonScraper(BaseScraper):
                 logger.warning("Could not find reviews URL")
                 return reviews
             
+            use_selenium = os.getenv("FEELNET_ENABLE_SELENIUM", "0").lower() in {"1", "true", "yes"}
             page = 1
             while len(reviews) < max_reviews and page <= 10:  # Limit to 10 pages
                 page_url = f"{reviews_url}&pageNumber={page}"
                 
-                # Use rendered HTML via Selenium to bypass dynamic loading
-                try:
-                    html = _SeleniumHelper.get_html(page_url)
-                except Exception as e:
-                    logger.error(f"Selenium render error: {e}")
-                    break
+                # Fetch HTML
+                html = None
+                if use_selenium:
+                    try:
+                        html = _SeleniumHelper.get_html(page_url)
+                    except Exception as e:
+                        logger.error(f"Selenium render error: {e}")
+                        html = None
+                
+                if html is None:
+                    # Fallback to regular HTTP request
+                    response = self._make_request(page_url)
+                    if not response:
+                        break
+                    html = response.text
 
                 soup = BeautifulSoup(html, 'html.parser')
                 page_reviews = self._extract_reviews_from_page(soup, url)
@@ -133,16 +146,24 @@ class AmazonScraper(BaseScraper):
             
             soup = BeautifulSoup(response.content, 'html.parser')
             
+            # Determine base domain
+            parsed = urlparse(product_url)
+            base = f"{parsed.scheme}://{parsed.netloc}"
+            
             # Look for reviews link
             reviews_link = soup.find('a', {'data-hook': 'see-all-reviews-link-foot'})
             if reviews_link and reviews_link.get('href'):
-                return 'https://amazon.com' + reviews_link['href']
+                href = reviews_link['href']
+                # Amazon often uses relative links
+                if href.startswith('http'):
+                    return href
+                return base + href
             
             # Alternative method - construct URL from ASIN
             asin_match = re.search(r'/dp/([A-Z0-9]{10})', product_url)
             if asin_match:
                 asin = asin_match.group(1)
-                return f"https://amazon.com/product-reviews/{asin}/ref=cm_cr_dp_d_show_all_btm?ie=UTF8&reviewerType=all_reviews"
+                return f"{base}/product-reviews/{asin}/ref=cm_cr_dp_d_show_all_btm?ie=UTF8&reviewerType=all_reviews"
             
             return None
             

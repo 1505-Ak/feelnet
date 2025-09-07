@@ -37,7 +37,8 @@ class TransformerAnalyzer:
         """
         self.model_name = model_name
         self.pipeline = None
-        self._initialize_model()
+        # Lazy-load the model only when needed and if enabled
+        self.enable_transformer = os.getenv("FEELNET_ENABLE_TRANSFORMER", "0").lower() in {"1", "true", "yes"}
     
     def _initialize_model(self):
         """Initialize the transformer model pipeline."""
@@ -56,6 +57,7 @@ class TransformerAnalyzer:
             # Fallback to a simpler model
             try:
                 logger.info("Trying fallback model...")
+                from transformers import pipeline  # ensure import in fallback path
                 self.pipeline = pipeline(
                     "sentiment-analysis",
                     model="distilbert-base-uncased-finetuned-sst-2-english",
@@ -76,8 +78,12 @@ class TransformerAnalyzer:
         Returns:
             Dictionary containing sentiment analysis results
         """
+        # Only attempt to load/use transformer if explicitly enabled
+        if self.pipeline is None and self.enable_transformer:
+            self._initialize_model()
+        
         if not self.pipeline:
-            # Fallback to simple rule-based approach if model failed to load
+            # Fallback to simple rule-based approach if model disabled or failed to load
             return self._fallback_analysis(text)
         
         try:
@@ -151,7 +157,7 @@ class TransformerAnalyzer:
     
     def _fallback_analysis(self, text: str) -> Dict:
         """
-        Fallback analysis when transformer model is not available.
+        Fallback analysis when transformer model is not available or disabled.
         
         Args:
             text: Input text to analyze

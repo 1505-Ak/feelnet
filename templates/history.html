@@ -12,7 +12,16 @@
                         <h4 class="mb-0">📜 Analysis History</h4>
                         <small>View your recent sentiment analysis results</small>
                     </div>
-                    <!-- Clear history functionality coming soon -->
+                    <div class="d-flex gap-2">
+                        <a href="{{ url_for('export_history_csv') }}" class="btn btn-light btn-sm">
+                            <i class="fas fa-download"></i> Export CSV
+                        </a>
+                        <form method="POST" action="{{ url_for('clear_history') }}" onsubmit="return confirm('Clear all history? This cannot be undone.');">
+                            <button type="submit" class="btn btn-danger btn-sm">
+                                <i class="fas fa-trash"></i> Clear
+                            </button>
+                        </form>
+                    </div>
                 </div>
                 <div class="card-body">
                     {% if history and history|length > 0 %}

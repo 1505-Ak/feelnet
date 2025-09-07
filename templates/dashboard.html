@@ -157,15 +157,19 @@
         }
     });
     
-    // Timeline Chart (placeholder - would need historical data)
+    // Timeline Chart using real activity data
+    const activity = {{ stats.activity | tojson | safe }};
+    const labels = activity.map(item => item[0]);
+    const counts = activity.map(item => item[1]);
+
     const timelineCtx = document.getElementById('timelineChart').getContext('2d');
     new Chart(timelineCtx, {
         type: 'line',
         data: {
-            labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+            labels: labels,
             datasets: [{
                 label: 'Analyses per Day',
-                data: [2, 5, 3, 8, 4, 6, 7],
+                data: counts,
                 borderColor: '#007bff',
                 backgroundColor: 'rgba(0, 123, 255, 0.1)',
                 fill: true,

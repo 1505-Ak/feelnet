@@ -1,0 +1,416 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #f3f6f4;
+  color: #152e2a;
+  font:
+    16px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
+}
+header {
+  background: white;
+  border-bottom: 1px solid #dce4df;
+}
+.wrap {
+  width: min(1120px, 92%);
+  margin: auto;
+}
+.bar,
+nav,
+.filters,
+.tabs,
+.brand,
+.chart,
+summary,
+#days {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.bar {
+  justify-content: space-between;
+}
+header .bar {
+  min-height: 78px;
+}
+.brand {
+  font-size: 25px;
+  font-weight: 750;
+  letter-spacing: -1.25px;
+  gap: 10px;
+  color: #143d35;
+}
+a,
+button {
+  color: #146657;
+  text-decoration: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+nav {
+  gap: 28px;
+}
+nav a {
+  padding: 27px 0 23px;
+  color: #596a67;
+  border-bottom: 3px solid transparent;
+}
+nav .active {
+  border-color: #137561;
+  color: #105347;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  border: 1px solid #d6e0da;
+  border-radius: 10px;
+  background: white;
+  padding: 11px 14px;
+  min-width: 0;
+}
+button,
+a,
+select,
+label,
+.private {
+  font-size: 14px;
+}
+button {
+  font-weight: 600;
+}
+button:hover,
+.export:hover {
+  background: #e6f2ec;
+}
+button:disabled {
+  opacity: 0.55;
+}
+small,
+.private,
+p,
+footer {
+  color: #586e67;
+  font-size: 14px;
+}
+small,
+label {
+  display: block;
+}
+.title {
+  margin: 38px 0 24px;
+}
+h1,
+h2 {
+  margin: 0;
+  letter-spacing: -0.045em;
+}
+h1 {
+  font-size: 36px;
+}
+h2 {
+  font-size: 21px;
+}
+.export {
+  border: 1px solid #c9d8d0;
+  border-radius: 10px;
+  padding: 10px 16px;
+  background: white;
+  white-space: nowrap;
+}
+#workspace {
+  display: grid;
+  grid-template-columns: 1.27fr 1fr;
+  gap: 22px;
+}
+.card {
+  padding: 28px;
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 2px 5px #18332905;
+  border: 1px solid #dee6df;
+  min-width: 0;
+}
+.tabs {
+  background: #eff3f1;
+  padding: 4px;
+  border-radius: 11px;
+  gap: 2px;
+  margin-bottom: 22px;
+}
+.tabs button {
+  padding: 9px 4px;
+  flex: 1;
+  border: none;
+  color: #5b7068;
+  background: none;
+}
+.tabs [aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 2px 5px #01281816;
+  color: #11594a;
+}
+#sample,
+.remove {
+  border: none;
+  padding: 0;
+  color: #13715e;
+}
+textarea {
+  resize: vertical;
+  width: 100%;
+  min-height: 132px;
+  margin-top: 8px;
+  display: block;
+}
+label {
+  font-weight: 600;
+}
+#counter {
+  text-align: right;
+  font-size: 13px;
+  margin: 5px 0;
+}
+.controls {
+  align-items: flex-end;
+  margin-top: 20px;
+}
+.controls select,
+#url,
+#file {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+}
+.primary {
+  background: #105747;
+  color: white;
+  padding: 13px 33px;
+  border: none;
+}
+.primary:hover {
+  background: #167763;
+}
+.chart {
+  margin: 30px 0;
+  gap: 26px;
+}
+.ring {
+  width: 50%;
+  aspect-ratio: 1;
+  display: grid;
+  position: relative;
+  place-content: center;
+  text-align: center;
+  background: #e8efeb;
+  border-radius: 50%;
+  max-width: 196px;
+}
+.ring:before {
+  content: "";
+  position: absolute;
+  inset: 12%;
+  background: white;
+  border-radius: 50%;
+}
+.ring > * {
+  position: relative;
+}
+.ring strong {
+  font-size: 36px;
+  line-height: 1.1;
+}
+.key {
+  flex: 1;
+}
+.key .bar {
+  padding: 9px 0;
+  font-size: 14px;
+}
+.dot,
+.badge {
+  text-transform: capitalize;
+}
+.dot:before {
+  content: "";
+  display: inline-block;
+  background: var(--dot);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  margin-right: 8px;
+}
+.positive {
+  --dot: #17826b;
+  --ink: #11614f;
+  --bg: #dcf5eb;
+}
+.negative {
+  --dot: #e68265;
+  --ink: #9d3827;
+  --bg: #ffebe4;
+}
+.neutral {
+  --dot: #c2cccf;
+  --ink: #455660;
+  --bg: #edf0f3;
+}
+.badge {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--bg);
+  border-radius: 30px;
+  padding: 6px 12px;
+}
+.records {
+  margin-top: 22px;
+}
+.filters {
+  margin: 20px 0;
+}
+.filters input,
+summary div {
+  flex: 1;
+  min-width: 0;
+}
+summary {
+  cursor: pointer;
+  padding: 18px 0;
+  border-top: 1px solid #e2eae6;
+}
+summary strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+summary small {
+  margin-top: 6px;
+  font-size: 13px;
+}
+summary b {
+  width: 54px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+details p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.remove,
+#clear,
+#error {
+  color: #9c3326;
+}
+.remove {
+  margin: 12px 0;
+}
+.empty {
+  text-align: center;
+  padding: 24px;
+}
+footer {
+  padding: 28px 0 48px;
+}
+#error {
+  background: #ffebe4;
+  padding: 14px;
+  margin-bottom: 16px;
+  border-radius: 10px;
+}
+#days {
+  height: 225px;
+  align-items: end;
+  justify-content: space-around;
+  gap: 4px;
+  text-align: center;
+}
+#days small {
+  font-size: 12px;
+}
+.column {
+  background: #17826b;
+  border-radius: 6px 6px 0 0;
+  margin: 8px auto;
+  width: 80%;
+}
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline: 3px solid #42aa96;
+  outline-offset: 2px;
+}
+@media (max-width: 890px) {
+  #workspace {
+    grid-template-columns: 1fr;
+  }
+  .chart {
+    max-width: 460px;
+  }
+  .private {
+    display: none;
+  }
+}
+@media (max-width: 570px) {
+  header .bar {
+    flex-direction: column;
+    gap: 0;
+    padding-top: 15px;
+  }
+  nav a {
+    padding: 13px 0;
+  }
+  .title {
+    margin: 22px 0;
+  }
+  h1 {
+    font-size: 25px;
+  }
+  .card {
+    padding: 17px;
+  }
+  .tabs button {
+    font-size: 13px;
+  }
+  .filters,
+  .controls,
+  .chart,
+  summary {
+    gap: 8px;
+  }
+  .primary,
+  .export,
+  select {
+    padding: 11px 10px;
+  }
+  .ring {
+    width: 43%;
+  }
+  .badge {
+    padding: 5px 8px;
+  }
+  summary small {
+    font-size: 11px;
+  }
+  summary b {
+    width: 43px;
+    font-size: 14px;
+  }
+  #days small {
+    font-size: 10px;
+  }
+  .key .bar {
+    gap: 4px;
+  }
+  .controls label {
+    min-width: 0;
+  }
+}

@@ -7,9 +7,6 @@ from typing import List, Dict
 from bs4 import BeautifulSoup
 import logging
 import os
-from selenium import webdriver
-from selenium.webdriver.chrome.options import Options
-from webdriver_manager.chrome import ChromeDriverManager
 from urllib.parse import urlparse
 
 from .base_scraper import BaseScraper, ReviewData
@@ -25,13 +22,15 @@ class _SeleniumHelper:
     @classmethod
     def get_html(cls, url: str, timeout: int = 30) -> str:
         if cls._driver is None:
+            from selenium.webdriver.chrome.options import Options
             opts = Options()
             # Use new headless where supported
             opts.add_argument("--headless=new")
             opts.add_argument("--disable-gpu")
             opts.add_argument("--no-sandbox")
             opts.add_argument("--disable-dev-shm-usage")
-            cls._driver = webdriver.Chrome(ChromeDriverManager().install(), options=opts)
+            from selenium import webdriver
+            cls._driver = webdriver.Chrome(options=opts)
             cls._driver.set_page_load_timeout(timeout)
 
         cls._driver.get(url)

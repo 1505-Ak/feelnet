@@ -1,0 +1,11 @@
+.env
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.db*
+*.sqlite*
+*.log
+instance/
+.DS_Store
+cookies.txt

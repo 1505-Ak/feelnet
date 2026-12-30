@@ -1,175 +1,68 @@
-# 🧠 feelnet: Sentiment Analysis Tool for Public Opinion Mining
+# FeelNet
 
-A comprehensive sentiment analysis tool that automatically extracts and classifies public opinions from online reviews and survey responses.
+Analyze English reviews and survey responses, inspect how models score individual comments, and compare sentiment across a batch. The Flask web app serves a responsive vanilla JavaScript dashboard and a JSON API from one process.
 
-## 🎯 Features
+![FeelNet batch analysis with three example reviews](docs/dashboard.png)
 
-- **Multi-platform scraping**: Amazon, IMDb, TripAdvisor reviews
-- **Advanced sentiment analysis**: Rule-based, ML, and transformer models
-- **Real-time processing**: Analyze text instantly via web interface or API
-- **Comprehensive analytics**: Visualize sentiment trends and insights
-- **Scalable architecture**: Process large datasets efficiently
-- **Easy integration**: RESTful API for seamless integration
+## Run locally
 
-## 🚀 Quick Start
+Use Python 3.11 or 3.12. The default models run locally after installation without API keys, downloaded corpora or a separate JavaScript build.
 
-### Automated Setup (Recommended)
-
-```bash
-# Clone the repository
-git clone https://github.com/yourusername/feelnet.git
+```sh
+git clone https://github.com/1505-Ak/feelnet.git
 cd feelnet
-
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-
-# Run automated setup
-python setup.py
-```
-
-### Manual Installation
-
-```bash
-# Install dependencies
-pip install -r requirements.txt
-
-# Download NLTK data
-python -c "import nltk; nltk.download('punkt'); nltk.download('stopwords'); nltk.download('wordnet'); nltk.download('vader_lexicon')"
-
-# Test installation
-python test_installation.py
-
-# Create configuration file
-cp config.env.example .env
-```
-
-### Basic Usage
-
-```python
-from src import SentimentAnalyzer
-
-# Initialize analyzer
-analyzer = SentimentAnalyzer()
-
-# Analyze single text
-result = analyzer.analyze("I love this product! It's amazing!")
-print(f"Sentiment: {result.sentiment.value}")
-print(f"Confidence: {result.confidence:.2f}")
-print(f"Scores: {result.scores}")
-
-# Analyze multiple texts
-texts = ["Great service!", "Terrible experience", "It's okay"]
-results = analyzer.analyze_batch(texts)
-
-# Get statistics
-stats = analyzer.get_statistics(results)
-print(f"Sentiment distribution: {stats['sentiment_distribution']}")
-```
-
-### Quick Demo
-
-```bash
-# Run the interactive demo
-python demo.py
-
-# Test the installation
-python test_installation.py
-```
-
-### Web Interface
-
-```bash
-# Start the web server
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 python app.py
-
-# Visit http://localhost:5000 in your browser
 ```
 
-### API Usage
+Open [FeelNet](http://127.0.0.1:5080), select **Batch**, click **Try an example**, then **Analyze**. On Windows use `.venv\Scripts\Activate.ps1` to activate the environment.
 
-```bash
-# Analyze text via API
-curl -X POST http://localhost:5000/api/analyze \
-  -H "Content-Type: application/json" \
-  -d '{"text": "This product is fantastic!"}'
+## How it works
+
+- **Text and batch** accept up to 100 reviews with 5,000 characters each. Batch mode treats each nonblank line as one review.
+- **CSV** accepts UTF-8 files under 2 MB with a text, review or content column. Quoted multiline fields are supported.
+- **Review URL** reads structured review data or visible review markup on supported Amazon, IMDb and Tripadvisor pages. Direct HTTPS only. Redirects, sign-ins, dynamic pages and access restrictions may prevent imports. Use authorized data and switch to CSV when needed.
+- **Insights** shows the distribution and daily activity for the last seven UTC dates. Filters apply to the chart and review list.
+- **History** supports search, individual removal, clearing and CSV export of the browser workspace. Expand a row to see the full comment and model scores.
+
+## Scoring
+
+VADER uses its compound score and TextBlob uses polarity. Ensemble averages both values. Scores of +0.05 and higher are positive, −0.05 and lower are negative, and the rest are neutral. Scores indicate strength of tone. They are not calibrated probabilities. Sarcasm, mixed reviews and specialist language can mislead these models.
+
+An optional transformer uses the English DistilBERT SST-2 classifier. Install torch and transformers separately and set FEELNET_ENABLE_TRANSFORMER=1 before startup. The first run downloads model weights. That binary model is not part of the default ensemble.
+
+## API
+
+```sh
+curl -c cookies.txt -H 'Content-Type: application/json' \
+  -d '{"texts":["Excellent support!","The delivery was terrible."],"method":"ensemble"}' \
+  http://127.0.0.1:5080/api/analyze/batch
+curl -b cookies.txt http://127.0.0.1:5080/api/history
 ```
 
-## 📊 Supported Platforms
+| Method | Path | Input |
+| --- | --- | --- |
+| POST | /api/analyze | JSON text and optional method |
+| POST | /api/analyze/batch | JSON texts array and optional method |
+| POST | /api/import | Multipart file and optional method |
+| POST | /api/scrape | JSON url, optional max_reviews and method |
+| GET | /api/health, /api/platforms | Model availability and supported domains |
+| GET | /api/history, /history/export.csv | Browser history or CSV |
+| DELETE | /api/history/{id} | One review |
+| POST | /history/clear | All reviews in the current workspace |
 
-- **Amazon**: Product reviews and ratings
-- **IMDb**: Movie and TV show reviews  
-- **TripAdvisor**: Hotel and restaurant reviews
-- **Custom text**: Any text input for analysis
+## Storage and deployment
 
-## 🔧 Configuration
+SQLite stores review text and scores in instance/feelnet.sqlite. Set FEELNET_DB to change the path. A random HTTP-only browser cookie separates workspaces. Clearing cookies loses access but does not erase server data. Delete sensitive reviews before closing a session. Use a persistent volume, HTTPS with FEELNET_HTTPS=1, authentication and request limits before exposing the service to untrusted users. The supplied Procfile uses Gunicorn. The src directory contains earlier standalone experiments and is separate from the web runtime.
 
-Create a `.env` file in the root directory:
+## Tests
 
-```env
-# API Configuration
-FLASK_ENV=development
-FLASK_DEBUG=True
-SECRET_KEY=your-secret-key
-
-# Database
-DATABASE_URL=sqlite:///feelnet.db
-
-# Scraping Configuration
-USER_AGENT=feelnet/1.0
-RATE_LIMIT=1.0
+```sh
+python test_installation.py
+python -m unittest discover -s tests -v
+python demo.py
 ```
 
-## 🏗️ Architecture
-
-```
-feelnet/
-├── src/
-│   ├── analyzers/          # Sentiment analysis engines
-│   ├── scrapers/           # Web scraping modules
-│   ├── preprocessing/      # Text preprocessing
-│   ├── models/            # ML models and training
-│   └── utils/             # Utility functions
-├── web/                   # Web interface
-├── api/                   # REST API endpoints
-├── data/                  # Data storage
-├── tests/                 # Unit tests
-└── notebooks/             # Jupyter notebooks for analysis
-```
-
-## 📈 Performance
-
-- **Speed**: Processes 1000+ reviews per minute
-- **Accuracy**: 85-95% accuracy across different domains
-- **Scalability**: Handles datasets with millions of records
-- **Memory**: Optimized for low memory usage
-
-## 🧪 Testing
-
-```bash
-# Run all tests
-pytest
-
-# Run with coverage
-pytest --cov=src
-
-# Run specific test file
-pytest tests/test_analyzers.py
-```
-
-## 📄 License
-
-MIT License - see [LICENSE](LICENSE) file for details.
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## 📞 Support
-
-- 📧 Email: anulomekishore15@gmail.com
-  
+The tests use temporary databases and mocked review pages. They cover scoring, validation, import limits, safe CSV export, isolation and deletion.
